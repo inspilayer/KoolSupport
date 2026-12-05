@@ -59,3 +59,12 @@ jobs:
             exit 1
           fi
           python3 scripts/check_curseforge_packaging.py --built-zip "${candidates[0]}"
+
+  manual-candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.4
+        run: sudo apt-get update && sudo apt-get install -y lua5.4
+      - name: Verify exact current source and manual archive
+        run: python3 scripts/check_manual_candidate.py
