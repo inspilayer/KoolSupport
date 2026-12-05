@@ -21,6 +21,7 @@ ignore:
     - legacy
     - .github
     - README.md
+    - AGENTS.md
     # Nested modules are scripts, not separately loadable addons.
     - addons/KSMacros/KSMacros.toc
     - addons/KSSupportSessions/KSSupportSessions.toc
