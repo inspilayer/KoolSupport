@@ -1,0 +1,114 @@
+## Interface: 16001
+## Title: KoolSupport
+## Notes: Unified KoolSupport suite with optional in-game modules
+## Author: InspiLayer
+## Version: 1.2.0-rc.20
+## SavedVariablesPerCharacter: KoolSupportDB
+## SavedVariables: KSAfflictionsTrackerDB, KSVaultDB
+
+Core.lua
+UIWidgets.lua
+XPReminder.lua
+BarTheme.lua
+Diagnostics.lua
+UI.lua
+
+# Macro Workshop
+Modules\KSMacros\Engine.lua
+Modules\KSMacros\Spellbook.lua
+Modules\KSMacros\ClassPresets.lua
+Modules\KSMacros\Suite.lua
+Modules\KSMacros\Workshop.lua
+Modules\KSMacros\Module.lua
+
+# Support Sessions
+Modules\KSSupportSessions\Profiles.lua
+Modules\KSSupportSessions\Session.lua
+Modules\KSSupportSessions\Module.lua
+
+# Stealth
+Modules\KSStealth\Stealth.lua
+Modules\KSStealth\HUD.lua
+Modules\KSStealth\TalentImpactData.lua
+Modules\KSStealth\TalentResolver.lua
+Modules\KSStealth\TalentTooltip.lua
+Modules\KSStealth\UI.lua
+Modules\KSStealth\PipDesigner.lua
+Modules\KSStealth\TalentImpactUI.lua
+Modules\KSStealth\Module.lua
+
+# Afflictions (MIT-licensed tracker)
+Modules\KSAfflictions\Vendor\Locale.lua
+Modules\KSAfflictions\Vendor\Locale_deDE.lua
+Modules\KSAfflictions\Vendor\Locale_esES.lua
+Modules\KSAfflictions\Vendor\Locale_frFR.lua
+Modules\KSAfflictions\Vendor\Locale_koKR.lua
+Modules\KSAfflictions\Vendor\Locale_ptBR.lua
+Modules\KSAfflictions\Vendor\Locale_zhCN.lua
+Modules\KSAfflictions\Vendor\Tracker.lua
+Modules\KSAfflictions\TrackerBridge.lua
+Modules\KSAfflictions\Afflictions.lua
+Modules\KSAfflictions\Renderer.lua
+Modules\KSAfflictions\UI.lua
+Modules\KSAfflictions\Module.lua
+
+# Campfire Chat
+Modules\KSCampfireChat\Content.lua
+Modules\KSCampfireChat\CampfireChat.lua
+Modules\KSCampfireChat\UI.lua
+Modules\KSCampfireChat\Module.lua
+
+# Threat
+Modules\KSThreat\Threat.lua
+Modules\KSThreat\UI.lua
+Modules\KSThreat\Module.lua
+
+# Quest Checker
+Modules\KSQuestChecker\QuestChecker.lua
+Modules\KSQuestChecker\UI.lua
+Modules\KSQuestChecker\Module.lua
+
+# Guilty Forever
+Modules\KSGuiltyForever\GuiltyForever.lua
+Modules\KSGuiltyForever\UI.lua
+Modules\KSGuiltyForever\Module.lua
+
+# Sleeping Bag Navigator (optional leveling guide)
+Modules\KSSleepingBag\SleepingBag.lua
+Modules\KSSleepingBag\UI.lua
+Modules\KSSleepingBag\Module.lua
+
+# Combat Text Studio (opt-in, post-1.0)
+Modules\KSCombatText\CombatText.lua
+Modules\KSCombatText\Render.lua
+Modules\KSCombatText\UI.lua
+Modules\KSCombatText\Module.lua
+
+# Camera distance
+Modules\KSCamera\Camera.lua
+Modules\KSCamera\Module.lua
+
+# Attunements and dungeon keys
+Modules\KSAttunements\Data.lua
+Modules\KSAttunements\Module.lua
+
+# Account inventory / KS Vault
+Modules\KSVault\Vault.lua
+Modules\KSVault\Progress.lua
+Modules\KSVault\PrivateAuth.lua
+Modules\KSVault\Sync.lua
+Modules\KSVault\BigBag.lua
+Modules\KSVault\UI.lua
+
+# Account professions and recipe ownership
+Modules\KSProfessions\Professions.lua
+Modules\KSProfessions\Materials.lua
+Modules\KSProfessions\BigBook.lua
+Modules\KSProfessions\UI.lua
+
+# Account roster and crafting planner
+Modules\KSRoster\Roster.lua
+Modules\KSProfessions\Planner.lua
+
+# Opt-in session instrumentation (loads after modules)
+Perf.lua

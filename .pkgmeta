@@ -22,6 +22,8 @@ ignore:
     - .github
     - README.md
     - AGENTS.md
+    - manual-candidate
+    - baselines
     # Nested modules are scripts, not separately loadable addons.
     - addons/KSMacros/KSMacros.toc
     - addons/KSSupportSessions/KSSupportSessions.toc

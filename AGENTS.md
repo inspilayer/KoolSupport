@@ -1,6 +1,6 @@
 # KoolSupport engineering instructions
 
-Read [docs/CHAT-TRANSITION.md](docs/CHAT-TRANSITION.md) first, then [stabilization plan](docs/STABILIZATION.md), [architecture](docs/ARCHITECTURE.md) (historical until source reconciliation), and [release checklist](docs/RELEASE-CHECKLIST.md). The latest installable source is NOT the 1.0.0 tree under addons/ until the reconciliation described in the handoff is complete.
+Read [docs/CHAT-TRANSITION.md](docs/CHAT-TRANSITION.md) first, then [stabilization plan](docs/STABILIZATION.md), [architecture](docs/ARCHITECTURE.md) (historical until source reconciliation), and [release checklist](docs/RELEASE-CHECKLIST.md). Use the current `manual-candidate/KoolSupport/` source and exact archive under `baselines/`, NOT the 1.0.0 tree under addons/. Both baseline paths are excluded from legacy packaging. Reconcile legacy packaging separately.
 
 ## Non-negotiable rules
 - Preserve one-folder KoolSupport installation, per-character KoolSupportDB and account-wide KSVaultDB / KSAfflictionsTrackerDB. Never clear user data, pairing credentials, native macros or module preferences to fix bugs.

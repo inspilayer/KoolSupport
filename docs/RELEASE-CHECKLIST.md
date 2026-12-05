@@ -2,7 +2,7 @@
 For each candidate, update CHAT-TRANSITION.md with exact artifact name, checksum, source baseline, changed files, validation evidence and open blockers.
 
 ## Source and offline gate
-- [ ] Verify repository branch, source version, manifest and current manual ZIP; reconcile drift before source changes.
+- [ ] Verify repository branch, source version, manifest and current manual ZIP; use verified `manual-candidate/KoolSupport/` source and `baselines/` archive until legacy packaging paths are reconciled.
 - [ ] Review diff, module boundaries, licensing and secret/protected API behavior.
 - [ ] All Lua syntax checks; mock tests for changed code and existing behavior; manifest paths/dependencies/versions; single-root ZIP integrity.
 - [ ] Preserve existing SavedVariables, native macros, UI settings, inventory, recipes and private-pairing state; verify no new dependency or unapproved protocol change.

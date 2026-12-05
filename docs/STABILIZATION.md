@@ -5,7 +5,8 @@ Inspired by the original [Tips for New Vibe Coders post](https://www.reddit.com/
 ## Status
 - [x] rc.20 opt-in instrumentation implemented in manual install ZIP (74 Lua files compile; mock profiling test passes; TOC paths and ZIP integrity checked).
 - [ ] Live baseline on Forever. Do not claim a speedup or promote stable without evidence.
-- [ ] Reconcile latest manual ZIP source into repository and replace outdated release/CI assumptions. Before any source PR, confirm baseline and use a non-destructive branch. See CHAT-TRANSITION.
+- [x] Mirror exact rc.20 ZIP and extracted source in GitHub, verified against local Git blob/tree hashes.
+- [ ] Reconcile legacy packaging/CI paths with current `manual-candidate/KoolSupport/` source. Before any source PR, confirm baseline and use a non-destructive branch. See CHAT-TRANSITION.
 - [ ] rc.21 runtime efficiency: reuse settings pages (review hidden-frame retention); shut down disabled module events/ticks, especially vendor Afflictions and unsupported-class Stealth; stop empty Combat Text animation work and reuse scratch tables. Preserve existing target-only DIES default and customization.
 - [ ] rc.22 Vault/Sync efficiency: category-specific event-driven scans, coalescing; cache serialization by changed character, profile large snapshots and incremental sync. No changes to trust, wire format or cache semantics unless separately justified and tested.
 - [ ] rc.23 native UI cleanup: simplified defaults, advanced settings separate, native widgets/fonts, Big Bag/Big Book workflows, private sync setup. No removal of existing functionality.
