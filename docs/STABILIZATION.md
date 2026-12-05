@@ -22,3 +22,5 @@ Proposed targets, NOT measured: idle <0.05ms/frame, normal combat <0.20ms/frame,
 
 ## rc.20 scope / limits
 Perf.lua loaded last. Start installs temporary wrappers of selected public methods and CombatText's addon-owned OnUpdate; stop restores matching originals, preserves return arity/nils. Counts page pane creations and serialization bytes and accepted/rejected calls reaching the normal sync API; counts are not total WoW frames, successful delivery, or all private-handshake/early-rejected messages. Reports frame pool sizes. No profiling of every event/local callback, including vendor tracker internals. Native profiler / memory may be unavailable; explicit commands fail gracefully for missing APIs. Need live testing of script hooking, overhead and API behavior. No runtime optimization in rc.20.
+
+Automated candidate gate: `python3 scripts/check_manual_candidate.py` (also CI `manual-candidate`). It checks exact archive/source parity, recorded checksum, TOC/version, Lua syntax and focused profiler regression. No publishing.
