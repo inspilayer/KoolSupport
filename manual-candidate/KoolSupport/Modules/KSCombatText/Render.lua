@@ -3,7 +3,8 @@
 local S=KSCombatText
 local KS=KoolSupport
 local anchors,active,pools,elapsed,serial={}, {}, {},0,0
-local nativeHandle
+local nativeHandle,ticker,preview
+local visibleScratch,placedScratch,collisionScratch,visibleDirty={},{},{},{}
 local paletteOrder={incoming="incoming",heal="heal",notification="notification",target="target",periodic="target"}
 local laneTitles={incoming="INCOMING DAMAGE",heal="HEALS",notification="NOTIFICATIONS",
  target="TARGET OBSERVED",periodic="DOTS / BLEEDS / POISONS",native="BLIZZARD TEXT DOCK"}
@@ -77,6 +78,7 @@ end
 function S:ClearObservedText()
  for _,key in ipairs({"target","periodic"}) do
   for _,slot in ipairs(pools[key] or {}) do slot.active=false;slot.text:Hide() end
+  visibleDirty[key]=true
  end
  self.recentTick=nil
 end
@@ -234,11 +236,14 @@ local function cellPosition(index,count,style)
  return x,y,math.max(0,(freeX-textW)/2-4),math.max(0,(freeY-peak*1.18)/2-4),textW
 end
 local function orderedSlots(key)
- local visible={}
+ local visible=visibleScratch[key]
+ if visible and not visibleDirty[key] then return visible end
+ visible=visible or {};visibleScratch[key]=visible;visibleDirty[key]=false
+ for i=#visible,1,-1 do visible[i]=nil end
  for _,slot in ipairs(pools[key] or {}) do
   if slot.active then visible[#visible+1]=slot end
  end
- table.sort(visible,function(a,b) return a.serial<b.serial end)
+ if #visible>1 then table.sort(visible,function(a,b) return a.serial<b.serial end) end
  return visible
 end
 -- Collision geometry uses font settings only, never protected combat amounts or text measurements.
@@ -270,12 +275,22 @@ function S:StreamPosition(style,slot,placed)
   end
   if not moved then break end
  end
- placed[#placed+1]={axis=axis,cross=cross,half=half,crossHalf=crossHalf}
+ local i=#placed+1
+ local cache=collisionScratch[placed]
+ if not cache then cache={} end
+ local entry=cache[i] or {};cache[i]=entry
+ entry.axis,entry.cross,entry.half,entry.crossHalf=axis,cross,half,crossHalf
+ placed[i]=entry
  if horizontal then x,y=axis*sign,cross else x,y=cross,axis*sign end
  return x,y,alpha,scale
 end
+local function placementScratch(key)
+ local placed=placedScratch[key]
+ if not placed then placed={};placedScratch[key]=placed;collisionScratch[placed]={} end
+ for i=#placed,1,-1 do placed[i]=nil end
+ return placed
+end
 local function placeSlot(key,slot,index,count,style,placed)
- local x,y,alpha,scale=S:Animation(style.pattern,slot.age,style.lifetime,style.speed,style.spread,slot.serial)
  if style.layout=="stream" then
   local dx,dy,a,z=S:StreamPosition(style,slot,placed)
   local _,_,_,textW=laneGeometry(style,key)
@@ -287,6 +302,7 @@ local function placeSlot(key,slot,index,count,style,placed)
   if text.SetTextHeight then pcall(text.SetTextHeight,text,slot.base*math.min(z,1.12)) end
   return
  end
+ local x,y,alpha,scale=S:Animation(style.pattern,slot.age,style.lifetime,style.speed,style.spread,slot.serial)
  local cx,cy,mx,my,maxWidth=cellPosition(index,count,style)
  -- Compress the requested motion into the free space rather than letting it escape.
  local dx=x/(math.max(1,style.speed+style.spread))*mx
@@ -364,8 +380,20 @@ function S:EnsureFrames()
  self.framesReady=true
  return true
 end
+local function sleepTicker()
+ preview=nil;elapsed=0
+ if ticker then ticker:Hide() end
+end
+local function hasActive()
+ if preview then return true end
+ for _,list in pairs(pools) do for _,slot in ipairs(list) do if slot.active then return true end end end
+ return false
+end
 function S:Refresh()
+ if self.UpdateEventSubscriptions then self:UpdateEventSubscriptions() end
+ for _,key in ipairs(self.LANES) do visibleDirty[key]=true end
  if not self:Enabled() then
+  sleepTicker()
   self:RestoreBlizzardAnchor()
   self:RestoreNativeTargetHeight()
   self:RestoreBlizzardVisibility()
@@ -379,6 +407,7 @@ function S:Refresh()
  end
  local db=self:Store()
  if db.mode~="studio" then
+  sleepTicker()
   -- OnUpdate intentionally stops Studio animations in Native mode.
   -- Expire all Studio slots first or the last visible numbers would freeze.
   for _,queue in pairs(pools) do
@@ -453,6 +482,7 @@ function S:Queue(key,value,critical,kind)
  end
  serial=serial+1
  slot.active=true
+ visibleDirty[key]=true
  slot.age=0
  slot.serial=serial
  slot.index=slotIndex
@@ -469,12 +499,12 @@ function S:Queue(key,value,critical,kind)
  text:SetTextColor(color[1],color[2],color[3],1)
  text:SetAlpha(style.opacity)
  local visible=orderedSlots(key)
- local placed={}
+ local placed=placementScratch(key)
  for i,item in ipairs(visible) do placeSlot(key,item,i,#visible,style,placed) end
  text:Show()
+ if ticker then ticker:Show() end
  return true
 end
-local preview
 function S:Preview(onlyLane)
  if onlyLane and not self:Store().lanes[onlyLane].enabled then return false,"Enable the selected text area first" end
  if not self:Enabled() then return false,"Enable KS Combat Text first" end
@@ -502,19 +532,21 @@ function S:Preview(onlyLane)
   end
   preview.events=filtered
  end
+ if ticker then ticker:Show() end
  return true
 end
-local ticker=CreateFrame("Frame",nil,UIParent)
+ticker=CreateFrame("Frame",nil,UIParent)
+ticker:Hide()
 KS.PerfFrames=KS.PerfFrames or {};KS.PerfFrames["CombatText.OnUpdate"]=ticker
 ticker:SetScript("OnUpdate",function(_,dt)
- if not S.framesReady or not S:Enabled() then preview=nil;return end
+ if not S.framesReady or not S:Enabled() then sleepTicker();return end
  if type(dt)~="number" or dt<=0 then return end
  elapsed=elapsed+dt
  if elapsed<.016 then return end
  local delta=math.min(elapsed,.07)
  elapsed=0
  local settings=S:Store()
- if settings.mode~="studio" then preview=nil;return end
+ if settings.mode~="studio" then sleepTicker();return end
  if preview then
   if KS:IsInCombat() then preview=nil else
    preview.age=preview.age+delta
@@ -532,14 +564,16 @@ ticker:SetScript("OnUpdate",function(_,dt)
     slot.age=slot.age+delta
     if slot.age>=style.lifetime then
      slot.active=false
+     visibleDirty[key]=true
      slot.text:Hide()
     end
    end
   end
   local visible=orderedSlots(key)
-  local placed={}
+  local placed=placementScratch(key)
   for i,slot in ipairs(visible) do placeSlot(key,slot,i,#visible,style,placed) end
  end
+ if not hasActive() then sleepTicker() end
 end)
 function S:OnModuleDisabled()
  self:Refresh()

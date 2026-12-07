@@ -121,6 +121,7 @@ function S.BuildPage(parent)
   status:SetText(ok and "Combo points moved below the health bar." or why)
   refresh()
  end)
+ parent.ksRefresh=function() syncEnergy();refresh() end
  refresh()
  button(parent,"DESIGN PIPS + ENERGY",23,-500,340,function()
   KoolSupport:ShowPage("stealth_designer")

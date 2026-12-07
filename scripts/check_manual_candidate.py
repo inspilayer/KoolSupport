@@ -34,4 +34,5 @@ with tempfile.TemporaryDirectory() as temp:
     check.write_text('\n'.join(f'assert(loadfile([[{p}]]))' for p in files), encoding='utf-8')
     subprocess.run([lua, str(check)], check=True)
 subprocess.run([lua, str(repo / 'tests' / 'manual-candidate' / 'test_perf.lua'), str(root)], check=True)
+subprocess.run([lua, str(repo / 'tests' / 'manual-candidate' / 'test_runtime21.lua'), str(root)], check=True)
 print(f'{version}: {len(files)} Lua files; {len(paths)} source files match exact ZIP; SHA-256 {sha}')

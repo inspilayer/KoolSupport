@@ -195,5 +195,6 @@ function A.BuildPage(parent)
   end)
   label(advanced,MUTED.."Existing size, offsets and panel positions remain saved. WoW combat blocks setting changes.|r",
     362,-494,418,"GameFontHighlightSmall")
+  parent.ksRefresh=function() view("normal") end
   view("normal")
 end

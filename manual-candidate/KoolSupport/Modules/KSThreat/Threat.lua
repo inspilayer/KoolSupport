@@ -14,6 +14,7 @@ A.COLORS={
 A.DEFAULTS={onlyCombat=true,purpleNoThreat=true,greyTagged=true}
 A.plates=A.plates or {}
 A.lastCounts=A.lastCounts or {}
+A.tokenPlates={}
 
 function A:Store()
  local db=KoolSupport:GetDatabase()
@@ -161,6 +162,7 @@ function A:PaintPlate(plate)
  end
  local unit=self:PlateUnit(plate)
  if not unit then self:HidePlate(plate);return false,"no token" end
+ self.tokenPlates[unit]=plate
  local state,reason=self:ThreatState(unit)
  if state==nil then self:HidePlate(plate);return false,reason end
  local native=self:HealthBar(plate)
@@ -182,6 +184,7 @@ end
 function A:RefreshAll()
  local enabled=KoolSupport:IsModuleEnabled("ks_threat")
  local seen={}
+ self.tokenPlates={}
  local counts={visible=0,colored=0}
  if enabled and C_NamePlate and type(C_NamePlate.GetNamePlates)=="function" then
   local ok,plates=pcall(C_NamePlate.GetNamePlates)
@@ -231,17 +234,70 @@ end
 function A:HideAll()
  for plate in pairs(self.plates) do self:HidePlate(plate) end
 end
-function A:Enable() self:RefreshAll() end
-function A:Disable() self:HideAll() end
-
 local driver=CreateFrame("Frame")
-for _,event in ipairs({
- "PLAYER_ENTERING_WORLD","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED",
- "UNIT_THREAT_LIST_UPDATE","UNIT_THREAT_SITUATION_UPDATE",
- "UNIT_HEALTH","UNIT_MAXHEALTH","UNIT_FLAGS","UNIT_FACTION",
- "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED",
-}) do driver:RegisterEvent(event) end
-driver:SetScript("OnEvent",function()
- -- Refresh only currently visible plates, including events reported as target.
- A:RefreshAll()
+local eventNames={"PLAYER_ENTERING_WORLD","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED",
+ "UNIT_THREAT_LIST_UPDATE","UNIT_THREAT_SITUATION_UPDATE","UNIT_HEALTH","UNIT_MAXHEALTH","UNIT_FLAGS","UNIT_FACTION",
+ "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PLAYER_TARGET_CHANGED","PLAYER_FOCUS_CHANGED"}
+local pending,full={},false
+local scheduled=false
+local generation=0
+local function enabled() return KoolSupport:IsModuleEnabled("ks_threat") end
+local function resolve(unit)
+ if C_NamePlate and type(C_NamePlate.GetNamePlateForUnit)=="function" then
+  local ok,plate=pcall(C_NamePlate.GetNamePlateForUnit,unit)
+  if ok then local v,readable=safeValue(plate);if readable and v then return v end end
+ end
+end
+local function flush()
+ scheduled=false
+ if not enabled() then return end
+ if full then A:RefreshAll()
+ else
+  for unit in pairs(pending) do
+   local plate=resolve(unit) or A.tokenPlates[unit]
+   if plate and A:PlateUnit(plate)==unit then A:PaintPlate(plate)
+   else A.tokenPlates[unit]=nil;A:RefreshAll();break end
+  end
+ end
+ pending={};full=false
+end
+local function schedule()
+ if scheduled then return end
+ scheduled=true
+ local g=generation
+ if C_Timer and type(C_Timer.After)=="function" then
+  C_Timer.After(.05,function() if generation==g then flush() end end)
+ else flush() end
+end
+function A:Enable()
+ generation=generation+1;scheduled=false;pending={};full=false
+ for _,event in ipairs(eventNames) do pcall(driver.RegisterEvent,driver,event) end
+ self:RefreshAll()
+end
+function A:Disable()
+ generation=generation+1;scheduled=false;pending={};full=false
+ for _,event in ipairs(eventNames) do pcall(driver.UnregisterEvent,driver,event) end
+ self.tokenPlates={};self:HideAll()
+end
+driver:RegisterEvent("PLAYER_LOGIN")
+driver:SetScript("OnEvent",function(_,event,rawUnit)
+ if event=="PLAYER_LOGIN" then if enabled() then A:Enable() else A:Disable() end;return end
+ if not enabled() then return end
+ local unit,known=safeValue(rawUnit)
+ local isPlate=known and type(unit)=="string" and unit:match("^nameplate%d+$")
+ if event=="NAME_PLATE_UNIT_REMOVED" then
+  if isPlate then local plate=A.tokenPlates[unit];if plate then A:HidePlate(plate) end;A.tokenPlates[unit]=nil;pending[unit]=nil end
+  return
+ elseif event=="NAME_PLATE_UNIT_ADDED" then
+  if isPlate then
+   local old=A.tokenPlates[unit];if old then A:HidePlate(old) end
+   A.tokenPlates[unit]=nil;pending[unit]=true
+  else full=true end
+ elseif isPlate then pending[unit]=true
+ elseif event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_DISABLED" or event=="PLAYER_REGEN_ENABLED" or event=="PLAYER_TARGET_CHANGED" or event=="PLAYER_FOCUS_CHANGED" or event=="UNIT_THREAT_LIST_UPDATE" or event=="UNIT_THREAT_SITUATION_UPDATE" then full=true
+ elseif known and (unit=="target" or unit=="focus") then
+  local plate=resolve(unit);local token=plate and A:PlateUnit(plate)
+  if token then pending[token]=true else return end
+ else return end
+ schedule()
 end)

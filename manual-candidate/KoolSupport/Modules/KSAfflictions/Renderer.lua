@@ -706,6 +706,7 @@ end
 function A:RefreshAll()
   local db=self:Store()
   local enabled=KoolSupport:IsModuleEnabled("ks_afflictions")
+  if not enabled then self:HideAll();return end
   local centered=db.displayMode=="centered"
   for _,unit in ipairs(UNITS) do
     -- UnitExists can also return a protected boolean; fail closed rather
@@ -785,8 +786,16 @@ function A:HideAll()
   for _,record in pairs(self.minimalUnits) do hideMinimal(record) end
   for _,record in pairs(self.minimalPlates) do hideMinimal(record) end
 end
-function A:Enable() self:RefreshAll() end
-function A:Disable() self:HideAll() end
+function A:Enable()
+  if ns.setTrackingEnabled then ns.setTrackingEnabled(true) end
+  if self.SetRendererEvents then self:SetRendererEvents(true) end
+  self:RefreshAll()
+end
+function A:Disable()
+  if ns.setTrackingEnabled then ns.setTrackingEnabled(false) end
+  if self.SetRendererEvents then self:SetRendererEvents(false) end
+  self:HideAll()
+end
 
 -- The vendored tracker already maintains its DoT housekeeping clock. The
 -- minimal renderer has no independent OnUpdate; bounded (0.5s) rechecks
@@ -800,14 +809,18 @@ function A:OnTrackerRefresh()
 end
 
 local driver=CreateFrame("Frame")
-for _,event in ipairs({"PLAYER_TARGET_CHANGED","PLAYER_FOCUS_CHANGED",
+local eventNames={"PLAYER_TARGET_CHANGED","PLAYER_FOCUS_CHANGED",
   "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PLAYER_ENTERING_WORLD",
   "PLAYER_REGEN_ENABLED","UPDATE_MOUSEOVER_UNIT","PLAYER_SOFT_ENEMY_CHANGED",
   "UNIT_HEALTH","UNIT_MAXHEALTH","UNIT_AURA",
   "UNIT_COMBAT","UNIT_SPELLCAST_SUCCEEDED","UNIT_SPELLCAST_FAILED",
-  "UNIT_SPELLCAST_INTERRUPTED"}) do
-  driver:RegisterEvent(event)
+  "UNIT_SPELLCAST_INTERRUPTED"}
+function A:SetRendererEvents(enabled)
+  for _,event in ipairs(eventNames) do
+    pcall(enabled and driver.RegisterEvent or driver.UnregisterEvent,driver,event)
+  end
 end
+driver:RegisterEvent("PLAYER_LOGIN")
 local queued=false
 local function repaint()
   queued=false
@@ -816,6 +829,15 @@ local function repaint()
   end
 end
 driver:SetScript("OnEvent",function(_,event,unit)
+  if event=="PLAYER_LOGIN" then
+    if KoolSupport:IsModuleEnabled("ks_afflictions") then A:Enable() else A:Disable() end
+    return
+  end
+  if not KoolSupport:IsModuleEnabled("ks_afflictions") then return end
+  local db=A:Store()
+  local safe=false
+  if type(issecretvalue)=="function" then local ok,secret=pcall(issecretvalue,unit);safe=ok and not secret end
+  local token=safe and type(unit)=="string" and unit or nil
   -- A reused plate or changed target cannot inherit a previous enemy's word,
   -- even for the one event turn before the deferred tracker repaint.
   if event=="PLAYER_ENTERING_WORLD" then
@@ -829,24 +851,46 @@ driver:SetScript("OnEvent",function(_,event,unit)
   if event=="PLAYER_TARGET_CHANGED" then
     A:ForgetKnownMax("target")
     hideMinimal(A.minimalUnits.target)
+    if A.huds.target then A.huds.target:Hide() end
+    if A.onFrameHUDs.target then A.onFrameHUDs.target:Hide() end
   end
   if event=="PLAYER_FOCUS_CHANGED" then
     A:ForgetKnownMax("focus")
     hideMinimal(A.minimalUnits.focus)
+    if A.huds.focus then A.huds.focus:Hide() end
+    if A.onFrameHUDs.focus then A.onFrameHUDs.focus:Hide() end
   end
   if event=="UNIT_MAXHEALTH" or event=="NAME_PLATE_UNIT_ADDED"
     or event=="NAME_PLATE_UNIT_REMOVED" then
     A:ForgetKnownMax(unit,event=="UNIT_MAXHEALTH")
   end
-  if event=="NAME_PLATE_UNIT_REMOVED" then
+  if token and (event=="NAME_PLATE_UNIT_REMOVED" or event=="NAME_PLATE_UNIT_ADDED") then
     for _,record in pairs(A.minimalPlates) do
-      if record.unit==unit then hideMinimal(record) end
+      if record.unit==token then hideMinimal(record) end
     end
   end
+  -- Unit tokens are checked for secrecy BEFORE comparisons. Unknown tokens
+  -- rely on the vendor's bounded periodic refresh, rather than guessing identity.
+  if event=="UNIT_HEALTH" or event=="UNIT_MAXHEALTH" or event=="UNIT_AURA" or event=="UNIT_COMBAT" then
+    local relevant=token and ((token=="target" and db.target) or (token=="focus" and db.focus) or (db.nameplates and token:match("^nameplate%d+$")))
+    -- Target/focus health may also arrive under a nameplate token.
+    if not relevant and token and token:match("^nameplate%d+$") and type(UnitIsUnit)=="function" then
+      for _,u in ipairs(UNITS) do if db[u] then
+        local ok,same=pcall(UnitIsUnit,token,u)
+        if ok then local checked,secret=pcall(issecretvalue,same);if checked and not secret and same==true then relevant=true;break end end
+      end end
+    end
+    if not relevant then return end
+  elseif event:match("^UNIT_SPELLCAST_") then
+    if token~="player" then return end
+  elseif event=="NAME_PLATE_UNIT_ADDED" or event=="NAME_PLATE_UNIT_REMOVED" then
+    if not db.nameplates then return end
+  elseif event=="PLAYER_FOCUS_CHANGED" and not db.focus then return
+  elseif event=="UPDATE_MOUSEOVER_UNIT" or event=="PLAYER_SOFT_ENEMY_CHANGED" then return end
   if queued then return end
   queued=true
   if C_Timer and type(C_Timer.After)=="function" then
-    C_Timer.After(0,repaint) -- after the vendor's handlers have processed this event
+    C_Timer.After(.05,repaint) -- after the vendor's handlers have processed this event
   else
     repaint()
   end
