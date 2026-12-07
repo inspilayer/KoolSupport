@@ -202,6 +202,7 @@ function S:MakePlate(plate,unit)
 end
 
 function S:HideAll()
+ self.displayedPlate=nil
  for _,record in pairs(self.plates) do record.holder:Hide() end
 end
 
@@ -273,8 +274,11 @@ function S:UpdateTargetNameplate(origin)
   return
  end
  local record=self:MakePlate(plate,"target")
- for other,entry in pairs(self.plates) do
-  if other~=plate then entry.holder:Hide() end
+ if self.displayedPlate~=plate then
+  for other,entry in pairs(self.plates) do
+   if other~=plate then entry.holder:Hide() end
+  end
+  self.displayedPlate=plate
  end
  self.comboDiagnostic={phase="Nameplate found ("..method..")"}
  -- No branching on or formatting of the secret combo count.
@@ -306,6 +310,7 @@ function S:UpdateTargetNameplate(origin)
 end
 
 function S:UpdateAll()
+ if self.UpdateDriver then self:UpdateDriver() end
  self:UpdateTargetNameplate()
 end
 function S:UpdatePlate(unit)
@@ -370,6 +375,7 @@ function S:OnModuleEnabled()
 end
 function S:OnModuleDisabled()
   self.active=false
+  if self.UpdateDriver then self:UpdateDriver() end
   self:HideAll()
   if type(self.HideHUD)=="function" then self:HideHUD() end
 end
@@ -388,48 +394,59 @@ function S:OnEvent(event,unit)
     end
     self:UpdateAll()
   elseif not KoolSupport:IsModuleEnabled("ks_stealth") then self:HideAll();return
-  elseif event=="NAME_PLATE_UNIT_ADDED" then self:UpdatePlate(unit)
-  elseif event=="NAME_PLATE_UNIT_REMOVED" then self:RemoveUnit(unit)
-  elseif event=="UNIT_COMBO_POINTS" or event=="UNIT_POWER_UPDATE" or event=="UNIT_POWER_FREQUENT" then self:UpdateAll()
+  elseif event=="NAME_PLATE_UNIT_ADDED" or event=="NAME_PLATE_UNIT_REMOVED" then
+    -- Resolve only once in the next batch; target changes themselves remain immediate.
+    self.comboDirty=true
+  elseif event=="UNIT_COMBO_POINTS" or event=="UNIT_POWER_UPDATE" or event=="UNIT_POWER_FREQUENT" then
+    if not readable(unit) or (unit~="player" and unit~="target") then return end
+    self.comboDirty=true
   elseif event=="PLAYER_TARGET_CHANGED" or event=="PLAYER_ENTERING_WORLD" or event=="UPDATE_SHAPESHIFT_FORM" or event=="PLAYER_REGEN_ENABLED" then self:UpdateAll()
   end
 end
 -- A single unsupported Forever event must not abort this file before OnUpdate.
 local events=CreateFrame("Frame")
+local eventNames={"PLAYER_ENTERING_WORLD","NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","UNIT_COMBO_POINTS","UNIT_POWER_UPDATE","UNIT_POWER_FREQUENT","PLAYER_TARGET_CHANGED","UPDATE_SHAPESHIFT_FORM","PLAYER_REGEN_ENABLED"}
 S.comboRegistration={accepted={},rejected={}}
-for _,event in ipairs({"PLAYER_LOGIN","PLAYER_ENTERING_WORLD","NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","UNIT_COMBO_POINTS","UNIT_POWER_UPDATE","UNIT_POWER_FREQUENT","PLAYER_TARGET_CHANGED","UPDATE_SHAPESHIFT_FORM","PLAYER_REGEN_ENABLED"}) do
- local ok=pcall(events.RegisterEvent,events,event)
- if ok then
-  S.comboRegistration.accepted[#S.comboRegistration.accepted+1]=event
- else
-  S.comboRegistration.rejected[#S.comboRegistration.rejected+1]=event
+local elapsedSinceUpdate=0
+local subscribed=false
+function S:UpdateDriver()
+ local want=self:CanDisplay()
+ if want~=subscribed then
+  subscribed=want
+  if want then
+   self.comboRegistration={accepted={},rejected={}}
+   for _,event in ipairs(eventNames) do
+    local ok=false
+    if (event=="UNIT_POWER_UPDATE" or event=="UNIT_POWER_FREQUENT") and type(events.RegisterUnitEvent)=="function" then
+      ok=pcall(events.RegisterUnitEvent,events,event,"player")
+    end
+    if not ok then ok=pcall(events.RegisterEvent,events,event) end
+    local list=ok and self.comboRegistration.accepted or self.comboRegistration.rejected
+    list[#list+1]=event
+   end
+   events:Show()
+  else
+   for _,event in ipairs(eventNames) do pcall(events.UnregisterEvent,events,event) end
+   events:Hide();self.comboDirty=false;elapsedSinceUpdate=0
+  end
  end
 end
-events:SetScript("OnEvent",function(_,event,unit)S:OnEvent(event,unit)end)
--- Forever's target-bound combo points can change without the registered
--- UNIT_POWER/UNIT_COMBO events arriving. A low-frequency read-only refresh
--- ensures the native five bars stay live after builders, finishers and swaps.
--- No Lua branching or math is performed on the (possibly secret) point count.
-local elapsedSinceUpdate=0
 S.comboEventFrame=events
-if type(events.Show)=="function" then events:Show() end
+-- Login registration stays available even when this frame is hidden.
+events:RegisterEvent("PLAYER_LOGIN")
+events:Hide()
+events:SetScript("OnEvent",function(_,event,unit) S:OnEvent(event,unit) end)
 events:SetScript("OnUpdate",function(_,elapsed)
  if type(elapsed)~="number" or elapsed<=0 then return end
  elapsedSinceUpdate=elapsedSinceUpdate+elapsed
- if elapsedSinceUpdate<0.15 then return end
- elapsedSinceUpdate=0
+ if elapsedSinceUpdate<(S.comboDirty and .05 or .15) then return end
+ elapsedSinceUpdate=0;S.comboDirty=false
  S.comboHealth.ticks=S.comboHealth.ticks+1
- if not S:CanDisplay() then
-  if next(S.plates) then S:HideAll() end
-  return
- end
+ if not S:CanDisplay() then S:UpdateDriver();S:HideAll();return end
  local ok=pcall(S.UpdateTargetNameplate,S,"auto")
  if not ok then
-  S.comboHealth.failures=S.comboHealth.failures+1
-  S.comboHealth.lastAuto="callback error"
- elseif S.comboDiagnostic then
-  S.comboHealth.lastAuto=S.comboDiagnostic.phase or "unknown"
- end
+  S.comboHealth.failures=S.comboHealth.failures+1;S.comboHealth.lastAuto="callback error"
+ elseif S.comboDiagnostic then S.comboHealth.lastAuto=S.comboDiagnostic.phase or "unknown" end
 end)
 function S:ComboHealthText()
  local h=self.comboHealth

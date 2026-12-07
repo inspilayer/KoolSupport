@@ -2,6 +2,9 @@
 local KS = KoolSupport
 local window, content, pageWidgets, currentPage, navigation
 local navButtons = {}
+-- Only pages with explicit refresh contracts may be retained.
+local cachedPages={}
+local reusable={home=true,faq=true,modules=true,xp_reminder=true,launch_checks=true,afflictions=true,ks_threat=true,stealth=true}
 local openGroup=nil
 local FONT=STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local KIT=KS.UIKit
@@ -104,6 +107,7 @@ local function buildXPReminder(parent)
     last=last+delta
     if last>=5 then last=0;refresh() end
   end)
+  parent.ksRefresh=refresh
   refresh()
 end
 
@@ -124,7 +128,8 @@ local function buildModules(parent)
    if KS:IsModuleEnabled(id) then active=active+1 end
   end
  end
- label(parent,MUTED..active.." / "..total.." modules enabled|r",25,-91,885,"GameFontHighlightSmall")
+ local totalLabel=label(parent,MUTED..active.." / "..total.." modules enabled|r",25,-91,885,"GameFontHighlightSmall")
+ local updates={}
  local rowWidth,rowHeight=430,36
  local function rule(x,y,w)
   local t=parent:CreateTexture(nil,"BACKGROUND")
@@ -147,6 +152,10 @@ local function buildModules(parent)
   label(parent,GOLD..group.title.."|r",x,-126,295,"GameFontNormalLarge")
   local countLabel=label(parent,MUTED..count.." / "..#group.ids.." on|r",x+315,-131,115,"GameFontHighlightSmall")
   countLabel:SetJustifyH("RIGHT")
+  updates[#updates+1]=function()
+   local n=0;for _,id in ipairs(group.ids) do if KS:IsModuleEnabled(id) then n=n+1 end end
+   countLabel:SetText(MUTED..n.." / "..#group.ids.." on|r")
+  end
   rule(x,-159,rowWidth)
   for i,id in ipairs(group.ids) do
    local moduleID=id
@@ -167,10 +176,21 @@ local function buildModules(parent)
     end
    end
    local b
-   if KIT then b=KIT:Button(parent,action,x+320,y-3,105,toggle,enabled and "secondary" or "primary",27)
+   if KIT then b=KIT:Button(parent,action,x+320,y-3,105,toggle,"secondary",27)
    else b=button(parent,action,x+320,y-3,105,toggle);b:SetHeight(27) end
+   updates[#updates+1]=function()
+    local on=KS:IsModuleEnabled(moduleID)
+    name:SetText((on and "|cfff0f2f0" or "|cff9aa5a9")..def.title.."|r")
+    status:SetText(on and "|cff7ddca1ON|r" or "|cffb6bfc4OFF|r")
+    b:SetText(on and "Disable" or "Enable")
+   end
    rule(x,y-rowHeight+2,rowWidth)
   end
+ end
+ parent.ksRefresh=function()
+  local n=0;for _,id in ipairs(KS.moduleOrder) do if KS:IsModuleEnabled(id) then n=n+1 end end
+  totalLabel:SetText(MUTED..n.." / "..total.." modules enabled|r")
+  for _,fn in ipairs(updates) do fn() end
  end
  label(parent,MUTED.."Preferences are per character. Disabled modules disappear from navigation.|r",25,bottom-32,885,"GameFontHighlightSmall")
  label(parent,MUTED.."Some tools depend on others (for example, Roster and Professions require Vault).|r",25,bottom-51,885,"GameFontHighlightSmall")
@@ -201,15 +221,23 @@ local function buildLaunchChecks(parent)
   label(parent, GOLD .. "Launch Checks  -  World of Warcraft: Forever", 20, -19, 775, "GameFontNormalLarge")
   label(parent, "Read-only snapshot: installed modules and API presence, NOT proof features work.", 20, -54, 775)
   label(parent, "No combat values, SavedVariables, macros or network requests are modified.", 20, -79, 775)
-  local rows=KS:CollectLaunchChecks()
-  for i,entry in ipairs(rows) do
-    local y=-115-(i-1)*31
-    local tone=(entry.status=="MISSING" or entry.status=="UNAVAILABLE") and "|cffff9a87" or
-      (entry.status=="REVIEW" or entry.status=="UNKNOWN" or entry.status=="UNVERIFIED") and "|cffffd87a" or "|cff9bd9ab"
-    label(parent, entry.title, 20, y, 225, "GameFontHighlightSmall")
-    label(parent, tone .. entry.status .. "|r", 255, y, 116, "GameFontHighlightSmall")
-    label(parent, entry.detail, 376, y, 408, "GameFontHighlightSmall")
+  local slots={}
+  local function refresh()
+    local rows=KS:CollectLaunchChecks()
+    for i,entry in ipairs(rows) do
+      local y=-115-(i-1)*31
+      local tone=(entry.status=="MISSING" or entry.status=="UNAVAILABLE") and "|cffff9a87" or
+        (entry.status=="REVIEW" or entry.status=="UNKNOWN" or entry.status=="UNVERIFIED") and "|cffffd87a" or "|cff9bd9ab"
+      local slot=slots[i]
+      if not slot then
+        slot={label(parent,"",20,y,225,"GameFontHighlightSmall"),label(parent,"",255,y,116,"GameFontHighlightSmall"),label(parent,"",376,y,408,"GameFontHighlightSmall")};slots[i]=slot
+      end
+      slot[1]:SetText(entry.title);slot[2]:SetText(tone..entry.status.."|r");slot[3]:SetText(entry.detail)
+      for _,l in ipairs(slot) do l:Show() end
+    end
+    for i=#rows+1,#slots do for _,l in ipairs(slots[i]) do l:Hide() end end
   end
+  parent.ksRefresh=refresh;refresh()
   label(parent, MUTED .. "API presence is preliminary; verify gameplay, tooltips and persistence in-client.|r",20,-540,775,"GameFontHighlightSmall")
   button(parent, "Re-run checks", 20, -565, 186, function()KS:ShowPage("launch_checks")end)
 end
@@ -447,7 +475,13 @@ function KS:ShowPage(id)
   if group then openGroup=group
   elseif id=="home" or id=="modules" then openGroup=nil end
   clearCurrent()
-  local pane = CreateFrame("Frame", nil, content)
+  local pane=cachedPages[id]
+  if pane then
+    pageWidgets=pane
+    if pane.ksRefresh then pane.ksRefresh() end
+    redrawNavigation();pane:Show();return
+  end
+  pane = CreateFrame("Frame", nil, content)
   if KS.Perf and KS.Perf.active then KS.Perf:Count("UI.pageFramesCreated") end
   pane:SetAllPoints(content)
   pageWidgets = pane
@@ -462,6 +496,7 @@ function KS:ShowPage(id)
     if page then page.build(pane, self) else buildHome(pane) end
   end
   themePageFonts(pane,id)
+  if reusable[id] then cachedPages[id]=pane end
   redrawNavigation()
   pane:Show()
 end

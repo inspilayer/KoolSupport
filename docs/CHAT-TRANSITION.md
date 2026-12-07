@@ -2,7 +2,7 @@
 
 **Repository:** https://github.com/inspilayer/KoolSupport  
 **Updated:** 2026-12-07  
-**Current manual candidate:** 1.2.0-rc.21 (Runtime Efficiency; local ZIP; repo mirror pending). Product owner uses manually uploaded CurseForge ZIPs. Do not automatically publish.
+**Current manual candidate:** 1.2.0-rc.21 (Runtime Efficiency; exact source and ZIP mirrored in GitHub). Product owner uses manually uploaded CurseForge ZIPs. Do not automatically publish.
 
 ## Start every new chat here
 Read this document from current main, root AGENTS.md, docs/STABILIZATION.md, docs/RELEASE-CHECKLIST.md and relevant source. Verify latest refs, PRs, actual manifest and ZIP. Do not treat old README/architecture/roadmap/CI assumptions as current. Historical 1.0 handoff is preserved at commit 10dc9ec1ff822b61ce41f340a67aee98484181a7. Update this exact path in each substantive change.
@@ -13,11 +13,11 @@ Read this document from current main, root AGENTS.md, docs/STABILIZATION.md, doc
 ## Critical source checkpoint
 GitHub main at inspection was 10dc9ec1ff822b61ce41f340a67aee98484181a7, manifest addons/KoolSupport/KoolSupport.toc 1.0.0, nine modules. Open PRs included old 1.1.0-rc.1 Combat Text and older UI/Guilty Forever work. Do not merge stale PRs blindly. The manual ZIP series is newer. Source version drift is a P0 reconciliation blocker, not a reason to rewrite against main.
 
-Prior verified repository source artifact (rc.20; do not confuse with latest manual rc.21):
+Prior verified rollback source artifact (rc.20; historical hashes below, not current):
 - KoolSupport-v1.2.0-rc.20-Performance-Instrumentation.zip
 - SHA-256: 23d8876af3bb0e548b6b1ed61d105278dd670481144b6e8f1c3fe071bf31cc49
 - Prior rollback: KoolSupport-v1.2.0-rc.19-Target-Only-DIES.zip.
-- **Canonical current source:** `manual-candidate/KoolSupport/` (exact 79 files, including 74 Lua files; Git tree `88ebe6a6dc0b7a426509cbc480f86d6b9f29f0d9` for `manual-candidate/`). Verified against the local source tree.
+- **Historical rc.20 source:** `manual-candidate/KoolSupport/` at the rc.20 commit (exact 79 files, including 74 Lua files; Git tree `88ebe6a6dc0b7a426509cbc480f86d6b9f29f0d9` for `manual-candidate/`). Verified against the local source tree.
 - **Exact archive:** `baselines/KoolSupport-v1.2.0-rc.20-Performance-Instrumentation.zip` (Git blob `72ab4374a0e510d4af232b7a56a953e4d31a0564`). Download from GitHub or recover exact name from ChatGPT Library; verify SHA-256 before using. No need to rely on previous chats.
 - The legacy addons/ tree and packaging CI still target 1.0.0. Both new baseline paths are excluded from legacy packaging. Reconcile the normal source/packaging layout on a dedicated branch, preserve history, modernize tests, and validate before any release. For rc.21 build from manual-candidate, never bump 1.0.0 into 1.2. Do not publish legacy packages.
 
@@ -32,7 +32,7 @@ Run `python3 scripts/check_manual_candidate.py` with Lua 5.4 or texlua installed
 
 ## Current checkpoint — 2026-12-07, rc.21 Runtime Efficiency
 
-**Latest locally built manual candidate:** `KoolSupport-v1.2.0-rc.21-Runtime-Efficiency.zip`, SHA-256 `571910f651ba759deb98c55b6f61e4f89fdc290a6de3ad940e6b9af91bf81385`, 79 files (74 Lua). **Not yet mirrored in GitHub**; repository source and archive remain at verified rc.20. Do not build a new candidate from rc.20 and lose these changes. Retrieve exact rc.21 by filename from ChatGPT Library, verify checksum and extract, or use the companion `KoolSupport-rc21-repo-import.py` in the current conversation (reconstructs exact source/archive and test in a local clone; no push/publish). If unavailable, ask the owner for the exact ZIP rather than silently reverting. Reconcile on a focused branch; update the manual candidate CI to run `tests/manual-candidate/test_runtime21.lua` and update archive verification. The legacy 1.0 source/CI remain isolated.
+**Latest locally built manual candidate:** `KoolSupport-v1.2.0-rc.21-Runtime-Efficiency.zip`, SHA-256 `571910f651ba759deb98c55b6f61e4f89fdc290a6de3ad940e6b9af91bf81385`, 79 files (74 Lua). **Canonical source:** `manual-candidate/KoolSupport/` (Git tree for manual-candidate/ `51de8566d0bb313513203afa21214d3285cd0ca3`). **Exact archive:** `baselines/KoolSupport-v1.2.0-rc.21-Runtime-Efficiency.zip` (Git blob `420c4436f194c961923298b0812e668cf9b3c1e8`). Both match local Git hashes. Runtime test `tests/manual-candidate/test_runtime21.lua` imported byte-for-byte. The manual candidate CI now runs both profiler and runtime tests. rc.20 remains as rollback; do not build from old addons/ or old archive. The legacy 1.0 source/CI remain isolated.
 
 **AV baseline (rc.20; 329.8s, user screenshot):** Stealth 39,405 calls / 1,634.64ms; Threat 9,985 / 2,327.95ms; Afflictions 5,598 / 2,209.34ms; Combat Text OnUpdate 25,020 / 1,832.06ms; Sync 1,053 / 30.57ms; Vault Scan 18 / 62.97ms. Native recent 0.099475ms, session 0.1798117ms, peak 15.1358ms, over-5ms counter 157, memory 4.2636MB. Native metrics include other session activity; inclusive timings must not be summed. No post-optimization live evidence yet.
 
@@ -45,6 +45,6 @@ Run `python3 scripts/check_manual_candidate.py` with Lua 5.4 or texlua installed
 - Profiler: preserve up to five local per-character aggregate reports on stop or normal PLAYER_LOGOUT (including /reload). `/ksperf last [1-5]`, `/ksperf history`. No extra timer or external telemetry. WoW commits SavedVariables on normal exit; forced kill/crash can still lose current recording. Native snapshot only outside combat. Existing reset does not delete saved history.
 - Vault and Private Sync unchanged; no new gameplay modules.
 
-**Actual offline validation:** 74/74 Lua syntax via texlua; 71 focused mocked assertions in `KoolSupport-rc21-runtime-tests.lua` (Stealth bursts/fallback/disabled/unsupported; Threat dirty/global/remove/disable; Afflictions event filter/vendor lifecycle; Combat Text queue/preview expiry and mode/disable; report history, nil returns; 150 repeated visits across five warmed pages without new mock frames; module toggle refresh); 79-file archive exact source parity and TOC path/ZIP integrity. Not full gameplay regression or live performance certification; rc.21 GitHub source CI not run until import.
+**Actual offline validation:** 74/74 Lua syntax via texlua; 71 focused mocked assertions in `KoolSupport-rc21-runtime-tests.lua` (Stealth bursts/fallback/disabled/unsupported; Threat dirty/global/remove/disable; Afflictions event filter/vendor lifecycle; Combat Text queue/preview expiry and mode/disable; report history, nil returns; 150 repeated visits across five warmed pages without new mock frames; module toggle refresh); 79-file archive exact source parity and TOC path/ZIP integrity. Not full gameplay regression or live performance certification; rc.21 candidate CI initiated; verify final checks on PR #42 and main.
 
-**Next:** import exact rc.21; run candidate CI; install on both clients and collect another comparable AV run with same module settings; validate visual updates and history. Goal is ~50% lower comparable native combat CPU, not a claim. Owner has explicitly requested Controller Support Lite after rc.21; see [CONTROLLER-SUPPORT-LITE.md](CONTROLLER-SUPPORT-LITE.md). Treat this as a small, separate optional feature branch/candidate, not part of the runtime release. Reconcile source first; no automatic release. Continue rc.22/23/24 stabilization after the controller scope is agreed/implemented; keep quality gates.
+**Next:** verify candidate CI; install on both clients and collect another comparable AV run with same module settings; validate visual updates and history. Goal is ~50% lower comparable native combat CPU, not a claim. Owner has explicitly requested Controller Support Lite after rc.21; see [CONTROLLER-SUPPORT-LITE.md](CONTROLLER-SUPPORT-LITE.md). Treat this as a small, separate optional feature branch/candidate, not part of the runtime release. Verify current source/CI first; no automatic release. Continue rc.22/23/24 stabilization after the controller scope is agreed/implemented; keep quality gates.

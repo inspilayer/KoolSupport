@@ -372,32 +372,37 @@ function S:Receive(event,...)
  end
 end
 local events=CreateFrame("Frame")
-S.registration={}
--- Forever's UNIT_COMBAT is designed for *unit tokens*. Explicit
--- RegisterUnitEvent("UNIT_COMBAT","target") is used by working Forever SCT
--- addons, unlike RC2's unreliable general RegisterEvent handling.
 local targetListener=CreateFrame("Frame")
-local targetRegistered=type(targetListener.RegisterUnitEvent)=="function" and
- pcall(targetListener.RegisterUnitEvent,targetListener,"UNIT_COMBAT","target")
-if targetRegistered then
- targetListener:SetScript("OnEvent",function(_,event,...)
-  S:Receive(event,...)
- end)
-else
- targetRegistered=pcall(events.RegisterEvent,events,"UNIT_COMBAT")
-end
-S.registration.UNIT_COMBAT=targetRegistered
+local studioEvents={"COMBAT_TEXT_UPDATE","PLAYER_TARGET_CHANGED","PLAYER_SWING","UNIT_SPELLCAST_SUCCEEDED"}
+local subscribed=false
+S.registration={}
 S.targetEventFrame=targetListener
-for _,event in ipairs({"COMBAT_TEXT_UPDATE","PLAYER_ENTERING_WORLD",
- "PLAYER_REGEN_ENABLED","PLAYER_TARGET_CHANGED","PLAYER_SWING","UNIT_SPELLCAST_SUCCEEDED"}) do
+function S:UpdateEventSubscriptions()
+ local want=self:Enabled() and self:Store().mode=="studio"
+ if want==subscribed then return end
+ subscribed=want
+ self.matchSignals={};self.matchGeneration=(self.matchGeneration or 0)+1
+ if want then
+  -- Preserve the Forever-specific unit subscription and general fallback.
+  local ok=type(targetListener.RegisterUnitEvent)=="function" and pcall(targetListener.RegisterUnitEvent,targetListener,"UNIT_COMBAT","target")
+  if not ok then ok=pcall(events.RegisterEvent,events,"UNIT_COMBAT") end
+  self.registration.UNIT_COMBAT=ok
+  for _,event in ipairs(studioEvents) do self.registration[event]=pcall(events.RegisterEvent,events,event) end
+ else
+  pcall(targetListener.UnregisterEvent,targetListener,"UNIT_COMBAT")
+  pcall(events.UnregisterEvent,events,"UNIT_COMBAT")
+  self.registration.UNIT_COMBAT=false
+  for _,event in ipairs(studioEvents) do pcall(events.UnregisterEvent,events,event);self.registration[event]=false end
+ end
+end
+targetListener:SetScript("OnEvent",function(_,event,...) S:Receive(event,...) end)
+for _,event in ipairs({"PLAYER_ENTERING_WORLD","PLAYER_REGEN_ENABLED"}) do
  S.registration[event]=pcall(events.RegisterEvent,events,event)
 end
 events:SetScript("OnEvent",function(_,event,...)
  if event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED" then
   S.matchSignals={}; S.matchGeneration=(S.matchGeneration or 0)+1
   if type(S.Refresh)=="function" then S:Refresh() end
- else
-  S:Receive(event,...)
- end
+ else S:Receive(event,...) end
 end)
 S.eventFrame=events

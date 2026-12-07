@@ -73,5 +73,12 @@ function A.BuildPage(parent)
   details:SetText(second)
  end
  button(parent,"Diagnose visible plates",20,-505,293,inspect)
+ parent.ksRefresh=function()
+  local db=A:Store()
+  combat:SetText("Only in combat: "..(db.onlyCombat and "ON" or "OFF"))
+  purple:SetText("Purple for no threat: "..(db.purpleNoThreat and "ON" or "OFF"))
+  tagged:SetText("Silver for outside tags: "..(db.greyTagged and "ON" or "OFF"))
+  inspect()
+ end
  inspect()
 end

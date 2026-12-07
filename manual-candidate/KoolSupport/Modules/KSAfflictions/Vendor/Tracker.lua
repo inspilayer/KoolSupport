@@ -1204,20 +1204,30 @@ end
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
-frame:RegisterEvent("PLAYER_TARGET_CHANGED")
-frame:RegisterEvent("PLAYER_ENTERING_WORLD")    -- custom target frames (Frames.lua) exist by then
-frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
-frame:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")   -- combo points, before a finisher spends them
--- Estimate during casting: DoTs with a cast time show from the cast's start until it ends.
-frame:RegisterUnitEvent("UNIT_SPELLCAST_START", "player")
-frame:RegisterUnitEvent("UNIT_SPELLCAST_STOP", "player")
-frame:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
-frame:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTED", "player")
-frame:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")   -- keeps a recent combo point reading as backup
-frame:RegisterEvent("UNIT_COMBAT")
-frame:RegisterEvent("NAME_PLATE_UNIT_ADDED")   -- plate tokens stand in for secret GUIDs (see plateTokenFor)
-frame:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
--- Never register COMBAT_LOG_EVENT_UNFILTERED: Forever forbids it and shows a "blocked" popup.
+local normalEvents={"PLAYER_TARGET_CHANGED","PLAYER_ENTERING_WORLD","UNIT_COMBAT","NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED"}
+local playerEvents={"UNIT_SPELLCAST_SUCCEEDED","UNIT_SPELLCAST_SENT","UNIT_SPELLCAST_START","UNIT_SPELLCAST_STOP","UNIT_SPELLCAST_FAILED","UNIT_SPELLCAST_INTERRUPTED","UNIT_POWER_FREQUENT"}
+local trackingEnabled=false
+local sinceUpdate=0
+function ns.setTrackingEnabled(enabled)
+ enabled=not not enabled
+ if trackingEnabled==enabled then return end
+ trackingEnabled=enabled;sinceUpdate=0
+ if enabled then
+  for _,event in ipairs(normalEvents) do pcall(frame.RegisterEvent,frame,event) end
+  for _,event in ipairs(playerEvents) do pcall(frame.RegisterUnitEvent,frame,event,"player") end
+  frame:Show()
+ else
+  for _,event in ipairs(normalEvents) do pcall(frame.UnregisterEvent,frame,event) end
+  for _,event in ipairs(playerEvents) do pcall(frame.UnregisterEvent,frame,event) end
+  frame:Hide()
+  -- Discard transient, no-longer-observed casts only; learned tick history stays saved.
+  dotsByTarget={};sentTargets={};combatFrameHits={}
+  castInProgress=nil;lastBuilder=nil;lastDotCast=nil;lastOutcome=nil;armedTrap=nil
+  comboAtSend=nil;resetComboCount()
+ end
+end
+frame:Hide()
+-- Never register COMBAT_LOG_EVENT_UNFILTERED: Forever forbids it.
 
 frame:SetScript("OnEvent", function(self, event, ...)
     if event == "ADDON_LOADED" then
@@ -1245,8 +1255,9 @@ frame:SetScript("OnEvent", function(self, event, ...)
         end
         if not ns.display.attach() then print(T("Target portrait not found; kill icon shown beside the target frame.")) end
         self:UnregisterEvent("ADDON_LOADED")
+        ns.setTrackingEnabled(KoolSupport:IsModuleEnabled("ks_afflictions"))
 
-    elseif not db then
+    elseif not db or not trackingEnabled then
         return
 
     elseif event == "PLAYER_ENTERING_WORLD" then
@@ -1305,9 +1316,9 @@ frame:SetScript("OnEvent", function(self, event, ...)
     end
 end)
 
-local sinceUpdate = 0
 frame:SetScript("OnUpdate", function(self, elapsed)
-    if db then ns.display.animate(elapsed) end
+    if not trackingEnabled or not db then return end
+    -- The KoolSupport bridge has no vendor animation surface.
     sinceUpdate = sinceUpdate + elapsed
     if sinceUpdate < UPDATE_INTERVAL or not db then return end
     sinceUpdate = 0

@@ -8,8 +8,9 @@ Inspired by the original [Tips for New Vibe Coders post](https://www.reddit.com/
 - [ ] Comparable rc.21 live validation; do not claim a speedup or promote stable without evidence.
 - [x] Mirror exact rc.20 ZIP and extracted source in GitHub, verified against local Git blob/tree hashes.
 - [ ] Reconcile legacy packaging/CI paths with current `manual-candidate/KoolSupport/` source. Before any source PR, confirm baseline and use a non-destructive branch. See CHAT-TRANSITION.
-- [x] rc.21 runtime efficiency implemented and locally packaged: event batching, dormant combat work, scratch buffers, eight cached pages, saved profiler history. 71 mocked assertions; live validation and GitHub source import pending.
-- [ ] Mirror exact rc.21 candidate and runtime test, certify in client; finish refresh contracts for remaining dynamic pages where appropriate.
+- [x] rc.21 runtime efficiency implemented and locally packaged: event batching, dormant combat work, scratch buffers, eight cached pages, saved profiler history. 71 mocked assertions; live validation pending; exact source and archive mirrored.
+- [x] Mirror exact rc.21 candidate and runtime test; verified Git tree/blob hashes.
+- [ ] Certify rc.21 in client; finish refresh contracts for remaining dynamic pages where appropriate.
 - [ ] Controller Support Lite (owner-requested separate feature): see [scope](CONTROLLER-SUPPORT-LITE.md).
 - [ ] rc.22 Vault/Sync efficiency: category-specific event-driven scans, coalescing; cache serialization by changed character, profile large snapshots and incremental sync. No changes to trust, wire format or cache semantics unless separately justified and tested.
 - [ ] rc.23 native UI cleanup: simplified defaults, advanced settings separate, native widgets/fonts, Big Bag/Big Book workflows, private sync setup. No removal of existing functionality.

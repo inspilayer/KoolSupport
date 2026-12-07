@@ -257,7 +257,7 @@ for _,event in ipairs({"TRAIT_CONFIG_UPDATED","SPELLS_CHANGED","PLAYER_ENTERING_
 end
 watcher:SetScript("OnEvent",function()
  S.talentSnapshot=nil
- if S:Store().talentImpactOverlay and not KoolSupport:IsInCombat() then
+ if KoolSupport:IsModuleEnabled("ks_stealth") and S:Store().talentImpactOverlay and not KoolSupport:IsInCombat() then
   S:RefreshTalentInsights()
  end
 end)

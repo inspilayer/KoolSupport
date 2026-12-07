@@ -2,7 +2,7 @@
 ## Title: KoolSupport
 ## Notes: Unified KoolSupport suite with optional in-game modules
 ## Author: InspiLayer
-## Version: 1.2.0-rc.20
+## Version: 1.2.0-rc.21
 ## SavedVariablesPerCharacter: KoolSupportDB
 ## SavedVariables: KSAfflictionsTrackerDB, KSVaultDB
 
