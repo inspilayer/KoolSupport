@@ -19,3 +19,6 @@ For each candidate, update CHAT-TRANSITION.md with exact artifact name, checksum
 
 ## rc.20 checkpoint
 Offline syntax 74/74, manifest paths and ZIP integrity passed. Mock tests for profiling start/stop, combat gating, multi-return/nil preservation, clock accounting, script restoration, counters/reset, missing native API passed. Full module regression, live client, CI and native benchmark NOT verified. Candidate only; do not mark stable.
+
+## rc.21 checkpoint
+74 Lua syntax checks, 71 focused mocked runtime assertions, TOC paths, 79-file exact source/ZIP parity and ZIP integrity passed locally. Live Forever tests and rc.21 GitHub candidate CI pending. Verify `/ksperf last` after logout/reload; native snapshots only out of combat. Run comparable AV and test all affected UI overlays and module toggles. Existing rc.20 CI cannot certify rc.21. See handoff for exact artifact and import instructions.
